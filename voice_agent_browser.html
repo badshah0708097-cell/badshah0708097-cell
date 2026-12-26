@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Kali Voice Agent (Browser Demo)</title>
+<style>
+  body {font-family: Arial, sans-serif; background:#111; color:#eee; margin:2rem;}
+  #output {margin-top:1rem; font-size:1.2rem; white-space:pre-wrap;}
+  button {padding:0.5rem 1rem; font-size:1rem; cursor:pointer;}
+</style>
+</head>
+<body>
+<h2>🎙️ Kali Voice Agent (Browser Demo)</h2>
+<div id="output">Click "Listen" and speak a command.</div>
+<button id="listenBtn">Listen</button>
+
+<script>
+const recognize = () => new Promise((resolve) => {
+  const recognition = new (window.SpeechRecognition || window.webkitSpeechRecognition)();
+  recognition.lang = 'en-US';
+  recognition.continuous = false;
+  recognition.interimResults = false;
+  recognition.onresult = (e) => {
+    const transcript = e.results[0][0].transcript.trim();
+    resolve(transcript);
+  };
+  recognition.onerror = (e) => {
+    resolve('');
+  };
+  recognition.start();
+});
+
+const speak = (text) => {
+  const utterance = new SpeechSynthesisUtterance(text);
+  utterance.rate = 1;
+  utterance.pitch = 1;
+  window.speechSynthesis.speak(utterance);
+};
+
+const commands = {
+  'my ip': async () => {
+    try {
+      const resp = await fetch('https://api.ipify.org');
+      return await resp.text();
+    } catch (e) {
+      return 'Failed to fetch IP';
+    }
+  },
+  'wifi info': () => {
+    // In a real Kali environment we would run `iwconfig`; here we just inform.
+    return 'Wi‑Fi info (mock): showing wireless interface details.';
+  },
+  'list processes': () => {
+    return 'Processes (mock): listing top 5 processes – mock output.';
+  },
+  'who am i': () => {
+    return 'Current user (mock): demo_user';
+  },
+  'date': () => {
+    return new Date().toLocaleString();
+  }
+};
+
+document.getElementById('listenBtn').addEventListener('click', async () => {
+  document.getElementById('output').textContent = 'Listening…';
+  const text = await recognize();
+  document.getElementById('output').textContent = `You said: "${text}"`;
+  if (!text) { speak('Sorry, I did not hear anything.'); return; }
+
+  const lower = text.toLowerCase();
+  let result = null;
+  for (const [key, fn] of Object.entries(commands)) {
+    if (lower.includes(key)) {
+      result = await fn();
+      break;
+    }
+  }
+  if (!result) {
+    result = "Sorry, I don't have a mapped command for that.";
+  }
+  document.getElementById('output').textContent += '\nResult: ' + result;
+  speak(result);
+});
+</script>
+</body>
+</html>
